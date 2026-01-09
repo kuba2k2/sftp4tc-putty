@@ -168,7 +168,7 @@ int cmdline_process_param(const char *p, char *value,
 	RETURN(2);
 	/* This parameter must be processed immediately rather than being
 	 * saved. */
-	do_defaults(value, conf);
+	//do_defaults(value, conf);
 	loaded_session = TRUE;
 	cmdline_session_name = dupstr(value);
 	return 2;

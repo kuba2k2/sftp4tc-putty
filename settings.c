@@ -686,18 +686,46 @@ void save_open_settings(void *sesskey, Conf *conf)
     write_setting_i(sesskey, "ConnectionSharingUpstream", conf_get_int(conf, CONF_ssh_connection_sharing_upstream));
     write_setting_i(sesskey, "ConnectionSharingDownstream", conf_get_int(conf, CONF_ssh_connection_sharing_downstream));
     wmap(sesskey, "SSHManualHostKeys", conf, CONF_ssh_manual_hostkeys, FALSE);
+
+    // SFTP4TC
+    write_setting_i(sesskey, "SFTP4TC:cacheFolders", conf_get_int(conf, CONF_sftpCacheFolders));
+    write_setting_i(sesskey, "SFTP4TC:hideDotNames", conf_get_int(conf, CONF_sftpHideDotNames));
+    write_setting_s(sesskey, "SFTP4TC:defChMod", conf_get_str(conf, CONF_sftpDefChMod));
+    write_setting_s(sesskey, "SFTP4TC:exeChMod", conf_get_str(conf, CONF_sftpExeChMod));
+    write_setting_s(sesskey, "SFTP4TC:exeExtensions", conf_get_str(conf, CONF_sftpExeExtensions));
+    write_setting_s(sesskey, "SFTP4TC:homeDir", conf_get_str(conf, CONF_sftpHomeDir));
+    write_setting_s(sesskey, "SFTP4TC:sftpCommand", conf_get_str(conf, CONF_sftpCommand));
+    write_setting_i(sesskey, "SFTP4TC:storePassword", conf_get_int(conf, CONF_sftpStorePassword));
+
 }
 
-void load_settings(const char *section, Conf *conf)
+void load_settings(const char *section, struct Sftp4tc *conf)
 {
     void *sesskey;
 
+    if (!conf->config)
+        conf->config = conf_new();
+
     sesskey = open_settings_r(section);
-    load_open_settings(sesskey, conf);
+    load_open_settings(sesskey, conf->config);
     close_settings_r(sesskey);
 
-    if (conf_launchable(conf))
+    if (conf_launchable(conf->config))
         add_session_to_jumplist(section);
+}
+
+void updateSftpCfg(struct Sftp4tc *conf) {
+    conf->cacheFolders = conf_get_int(conf->config, CONF_sftpCacheFolders);
+    conf->hideDotNames = conf_get_int(conf->config, CONF_sftpHideDotNames);
+    conf->port = conf_get_int(conf->config, CONF_port);
+    strncpy(conf->defChMod, conf_get_str(conf->config, CONF_sftpDefChMod), 31);
+    strncpy(conf->exeChMod, conf_get_str(conf->config, CONF_sftpExeChMod), 31);
+    strncpy(conf->exeExtensions, conf_get_str(conf->config, CONF_sftpExeExtensions), 1023);
+    strncpy(conf->homeDir, conf_get_str(conf->config, CONF_sftpHomeDir), 1023);
+    strncpy(conf->host, conf_get_str(conf->config, CONF_host), 511);
+    strncpy(conf->iniPath, conf_get_str(conf->config, CONF_iniPath), 1023);
+    strncpy(conf->sftpCommand, conf_get_str(conf->config, CONF_sftpCommand), 1023);
+    conf->storePassword = conf_get_int(conf->config, CONF_sftpStorePassword);
 }
 
 void load_open_settings(void *sesskey, Conf *conf)
@@ -1076,9 +1104,20 @@ void load_open_settings(void *sesskey, Conf *conf)
     gppi(sesskey, "ConnectionSharingUpstream", 1, conf, CONF_ssh_connection_sharing_upstream);
     gppi(sesskey, "ConnectionSharingDownstream", 1, conf, CONF_ssh_connection_sharing_downstream);
     gppmap(sesskey, "SSHManualHostKeys", conf, CONF_ssh_manual_hostkeys);
+    
+    // SFTP4TC
+	gppi(sesskey, "SFTP4TC:cacheFolders", 0, conf, CONF_sftpCacheFolders);
+	gppi(sesskey, "SFTP4TC:hideDotNames", 0, conf, CONF_sftpHideDotNames);
+	gpps(sesskey, "SFTP4TC:defChMod", "", conf, CONF_sftpDefChMod);
+	gpps(sesskey, "SFTP4TC:exeChMod", "", conf, CONF_sftpExeChMod);
+	gpps(sesskey, "SFTP4TC:exeExtensions", "", conf, CONF_sftpExeExtensions);
+	gpps(sesskey, "SFTP4TC:homeDir", "", conf, CONF_sftpHomeDir);
+	gpps(sesskey, "SFTP4TC:sftpCommand", "", conf, CONF_sftpCommand);
+	gppi(sesskey, "SFTP4TC:storePassword", 0, conf, CONF_sftpStorePassword);
+    
 }
 
-void do_defaults(const char *session, Conf *conf)
+void do_defaults(const char *session, struct Sftp4tc *conf)
 {
     load_settings(session, conf);
 }

@@ -45,7 +45,7 @@ static struct dlgparam dp;
 static char **events = NULL;
 static int nevents = 0, negsize = 0;
 
-extern Conf *conf;		       /* defined in window.c */
+extern struct Sftp4tc cfg;		     
 
 #define PRINTER_DISABLED_STRING "None (printing disabled)"
 
@@ -140,7 +140,7 @@ static INT_PTR CALLBACK LogProc(HWND hwnd, UINT msg,
 			    memcpy(p, sel_nl, sizeof(sel_nl));
 			    p += sizeof(sel_nl);
 			}
-			write_aclip(NULL, clipdata, size, TRUE);
+			// write_aclip(NULL, clipdata, size, TRUE);
 			sfree(clipdata);
 		    }
 		    sfree(selitems);
@@ -226,6 +226,12 @@ static INT_PTR CALLBACK AboutProc(HWND hwnd, UINT msg,
 	    /* Load web browser */
 	    ShellExecute(hwnd, "open",
 			 "http://www.chiark.greenend.org.uk/~sgtatham/putty/",
+			 0, 0, SW_SHOWDEFAULT);
+	    return 0;
+	  case IDA_WEB2:
+	    /* Load web browser */
+	    ShellExecute(hwnd, "open",
+			 "https://sourceforge.net/p/sftp4tc/",
 			 0, 0, SW_SHOWDEFAULT);
 	    return 0;
 	}
@@ -675,6 +681,7 @@ void defuse_showwindow(void)
     }
 }
 
+#ifndef __SFTP4TC__
 int do_config(void)
 {
     int ret;
@@ -704,30 +711,38 @@ int do_config(void)
 
     return ret;
 }
+#endif
 
-int do_reconfig(HWND hwnd, int protcfginfo)
+#define SAVEDSESSION_LEN 512
+char theSelectedSession[512];
+
+struct Sftp4tc * do_config(HWND hwnd, int midsession, int protcfginfo)
 {
-    Conf *backup_conf;
     int ret, protocol;
+	default_protocol = PROT_SSH;
+	default_port = 22;
 
-    backup_conf = conf_copy(conf);
+	if (cfg.session[0])
+		strcpy(theSelectedSession, cfg.session);
+	if (!midsession)
+		load_settings(0, &cfg);
 
     ctrlbox = ctrl_new_box();
-    protocol = conf_get_int(conf, CONF_protocol);
-    setup_config_box(ctrlbox, TRUE, protocol, protcfginfo);
-    win_setup_config_box(ctrlbox, &dp.hwnd, has_help(), TRUE, protocol);
+	protocol = PROT_SSH;
+	setup_config_box(ctrlbox, midsession, protocol, protcfginfo);
+	win_setup_config_box(ctrlbox, &dp.hwnd, has_help(), midsession, protocol);
     dp_init(&dp);
     winctrl_init(&ctrls_base);
     winctrl_init(&ctrls_panel);
     dp_add_tree(&dp, &ctrls_base);
     dp_add_tree(&dp, &ctrls_panel);
-    dp.wintitle = dupprintf("%s Reconfiguration", appname);
+	dp.wintitle =  dupprintf(midsession ? "%s Reconfiguration" : "%s Configuration", appname);
     dp.errtitle = dupprintf("%s Error", appname);
-    dp.data = conf;
+	dp.data = &cfg;
     dlg_auto_set_fixed_pitch_flag(&dp);
     dp.shortcuts['g'] = TRUE;	       /* the treeview: `Cate&gory' */
 
-    ret = SaneDialogBox(hinst, MAKEINTRESOURCE(IDD_MAINBOX), NULL,
+	ret = SaneDialogBox(hinst, MAKEINTRESOURCE(IDD_MAINBOX), hwnd,
 		  GenericMainDlgProc);
 
     ctrl_free_box(ctrlbox);
@@ -735,14 +750,20 @@ int do_reconfig(HWND hwnd, int protcfginfo)
     winctrl_cleanup(&ctrls_panel);
     dp_cleanup(&dp);
 
-    if (!ret)
-	conf_copy_into(conf, backup_conf);
+	if (!ret) {
+		conf_free(cfg.config);
+		cfg.config = 0;
+		return 0;
+	}
 
-    conf_free(backup_conf);
+	strcpy(cfg.session, theSelectedSession);
+	updateSftpCfg(&cfg);
 
-    return ret;
+	// do not free/clear cfg.config!
+	return &cfg;
 }
 
+#ifndef __SFTP4TC__
 void logevent(void *frontend, const char *string)
 {
     char timebuf[40];
@@ -770,6 +791,7 @@ void logevent(void *frontend, const char *string)
     }
     nevents++;
 }
+#endif
 
 void showeventlog(HWND hwnd)
 {

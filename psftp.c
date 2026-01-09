@@ -16,7 +16,25 @@
 #include "sftp.h"
 #include "int64.h"
 
-const char *const appname = "PSFTP";
+#ifdef __SFTP4TC__
+#include "pl_psftp.h"
+#include "pl_misc.h"
+
+#define MKINT64(a,v) {a = v.hi; a <<= 32; a |= v.lo;}
+
+#define nprintf(...)
+#define fnprintf(...)
+
+char *server_output = NULL;
+int transferAscii; // 0 == binary, else = transferAscii
+
+struct fxp_attrs attrs;
+
+#else
+const char * const appname = "PSFTP";
+#define nprintf printf
+#define fnprintf fprintf
+#endif
 
 /*
  * Since SFTP is a request-response oriented protocol, it requires
@@ -25,18 +43,20 @@ const char *const appname = "PSFTP";
  * send buffer.
  */
 
-static int psftp_connect(char *userhost, char *user, int portnumber);
-static int do_sftp_init(void);
+int psftp_connect(char *userhost, char *user, int portnumber);
+int do_sftp_init(void);
 void do_sftp_cleanup();
+extern void set_disconnected(void);
+extern int ssh_closed(void * handle);
 
 /* ----------------------------------------------------------------------
  * sftp client state.
  */
 
 char *pwd, *homedir;
-static Backend *back;
-static void *backhandle;
-static Conf *conf;
+Backend *back;
+void *backhandle;
+struct Sftp4tc cfg;
 int sent_eof = FALSE;
 
 /* ----------------------------------------------------------------------
@@ -193,6 +213,7 @@ static int bare_name_compare(const void *av, const void *bv)
 static void not_connected(void)
 {
     printf("psftp: not connected to a host; use \"open host.name\"\n");
+    set_disconnected();
 }
 
 /* ----------------------------------------------------------------------
@@ -207,13 +228,23 @@ int sftp_get_file(char *fname, char *outfname, int recurse, int restart)
     uint64 offset;
     WFile *file;
     int ret, shown_err = FALSE;
+#ifndef __SFTP4TC__
     struct fxp_attrs attrs;
-
+#else
+    int userAbort = 0;
+    __int64 written, total;
+    int result;
+    req = fxp_stat_send(fname);
+    pktin = sftp_wait_for_reply(req);
+    result = fxp_stat_recv(pktin, req, &attrs);
+#endif
     /*
      * In recursive mode, see if we're dealing with a directory.
      * (If we're not in recursive mode, we need not even check: the
      * subsequent FXP_OPEN will return a usable error message.)
      */
+    // never recurse in SFTP4TC
+#ifndef __SFTP4TC__
     if (recurse) {
 	int result;
 
@@ -372,6 +403,7 @@ int sftp_get_file(char *fname, char *outfname, int recurse, int restart)
 	    return 1;
 	}
     }
+#endif
 
     req = fxp_stat_send(fname);
     pktin = sftp_wait_for_reply(req);
@@ -431,15 +463,44 @@ int sftp_get_file(char *fname, char *outfname, int recurse, int restart)
      */
     ret = 1;
     xfer = xfer_download_init(fh, offset);
+
+#ifdef __SFTP4TC__    
+    MKINT64(written, offset);
+    MKINT64(total, attrs.size);
+#endif
+
     while (!xfer_done(xfer)) {
 	void *vbuf;
-	int ret, len;
+	int len;
 	int wpos, wlen;
+
+#ifdef __SFTP4TC__
+	double pcb;
+	pcb = total ? 100.0 * written / total : 50;
+	if (pcb < 0) pcb = 0;
+	else if (pcb > 100.0) pcb = 100.0;
+
+	if (ProgressProc(fname, outfname, (int) pcb) == 1) {
+	    wcplg_set_last_error_msg("cancel by user");
+	    userAbort = 1;
+	    xfer_set_error(xfer);
+	}
+	if (userAbort) {
+	    if (xfer_tail_complete(xfer)) {
+		ret = 0;
+		break;
+	    }
+	} else
+#endif
 
 	xfer_download_queue(xfer);
 	pktin = sftp_recv();
-	ret = xfer_download_gotpkt(xfer, pktin);
-	if (ret <= 0) {
+	if (pktin)
+	    ret = xfer_download_gotpkt(xfer, pktin);
+	else
+	    ret = -1;
+
+	if (ret < 0 || userAbort) {
 	    if (!shown_err) {
 		printf("error while reading: %s\n", fxp_error());
 		shown_err = TRUE;
@@ -449,8 +510,33 @@ int sftp_get_file(char *fname, char *outfname, int recurse, int restart)
             ret = 0;
 	}
 
-	while (xfer_download_data(xfer, &vbuf, &len)) {
+	while (ret && xfer_download_data(xfer, &vbuf, &len)) {
 	    unsigned char *buf = (unsigned char *)vbuf;
+
+	    int addLen = len;
+	    if (transferAscii) {
+		static int xbuflen = 0;
+		static char * xbuf = 0;
+
+		if (len + len > xbuflen) {
+		    xbuflen = len + len;
+		    xbuf = realloc(xbuf, xbuflen);
+		}
+
+		{  // convert
+		    char * p = buf;
+		    char * q = xbuf;
+		    char * end = buf + len;
+		    while (p < end) {
+			if (*p == 10)
+			    *q++ = 13;
+			*q++ = *p++;
+		    }
+
+		    buf = xbuf;
+		    len = (int) (q - xbuf);
+		}
+	    }
 
 	    wpos = 0;
 	    while (wpos < len) {
@@ -468,6 +554,8 @@ int sftp_get_file(char *fname, char *outfname, int recurse, int restart)
 		xfer_set_error(xfer);
 	    }
 
+	    if (addLen > 0)
+		written += addLen;
 	    sfree(vbuf);
 	}
     }
@@ -492,14 +580,24 @@ int sftp_put_file(char *fname, char *outfname, int recurse, int restart)
     uint64 offset;
     RFile *file;
     int ret, err, eof;
-    struct fxp_attrs attrs;
     long permissions;
+
+#ifndef __SFTP4TC__    
+    struct fxp_attrs attrs;
+#else
+    int userAbort = 0;
+    uint64 uintTotal, uintNull = uint64_make(0, 0);
+    __int64 written, total;
+    int lastIs0D = 0;
+#endif
 
     /*
      * In recursive mode, see if we're dealing with a directory.
      * (If we're not in recursive mode, we need not even check: the
      * subsequent fopen will return an error message.)
      */
+    // never recurse in SFTP4TC
+#ifndef __SFTP4TC__
     if (recurse && file_type(fname) == FILE_TYPE_DIRECTORY) {
 	int result;
 	int nnames, namesize;
@@ -617,14 +715,17 @@ int sftp_put_file(char *fname, char *outfname, int recurse, int restart)
 
 	return 1;
     }
+#endif
 
     file = open_existing_file(fname, NULL, NULL, NULL, &permissions);
     if (!file) {
 	printf("local: unable to open %s\n", fname);
 	return 0;
     }
+#ifndef __SFTP4TC__
     attrs.flags = 0;
     PUT_PERMISSIONS(attrs, permissions);
+#endif
     if (restart) {
 	req = fxp_open_send(outfname, SSH_FXF_WRITE, &attrs);
     } else {
@@ -641,9 +742,19 @@ int sftp_put_file(char *fname, char *outfname, int recurse, int restart)
 	return 0;
     }
 
+#ifdef __SFTP4TC__
+    // get file length
+    seek_file((WFile *)file, uintNull, FROM_END);
+    uintTotal = get_file_posn((WFile *)file);
+    seek_file((WFile *)file, uintNull, FROM_START);
+#endif
+
     if (restart) {
 	char decbuf[30];
+#ifndef __SFTP4TC__
 	struct fxp_attrs attrs;
+#endif
+	int ret;
 
 	req = fxp_fstat_send(fh);
         pktin = sftp_wait_for_reply(req);
@@ -677,25 +788,73 @@ int sftp_put_file(char *fname, char *outfname, int recurse, int restart)
     ret = 1;
     xfer = xfer_upload_init(fh, offset);
     err = eof = 0;
-    while ((!err && !eof) || !xfer_done(xfer)) {
-	char buffer[4096];
-	int len, ret;
+#ifdef __SFTP4TC__    
+    MKINT64(written, offset);
+    MKINT64(total, uintTotal);
+#endif
 
-	while (xfer_upload_ready(xfer) && !err && !eof) {
+    while (!err && (!eof || !xfer_done(xfer))) {
+	char buffer[4096];
+	int len;
+#ifdef __SFTP4TC__    
+	double pcb;
+	pcb = total ? 100.0 * written / total : 50;
+	if (pcb < 0) pcb = 0;
+	else if (pcb > 100.0) pcb = 100.0;
+	if (ProgressProc(fname, outfname, (int) pcb) == 1) {
+	    wcplg_set_last_error_msg("cancel by user");
+	    userAbort = 1;
+	    xfer_set_error(xfer);
+	}
+#endif
+
+	while (xfer_upload_ready(xfer) && !err && !eof && !userAbort) {
 	    len = read_from_file(file, buffer, sizeof(buffer));
 	    if (len == -1) {
 		printf("error while reading local file\n");
 		err = 1;
 	    } else if (len == 0) {
-		eof = 1;
+		if (transferAscii && lastIs0D) {
+		    *buffer = 13;
+		    len = 1;
+		    lastIs0D = 0;
+		} else {
+		    eof = 1;
+		}
 	    } else {
+		if (transferAscii) {
+		    char * p = buffer;
+		    char * q = buffer;
+		    char * end = buffer + len;
+		    while (p < end) {
+			if (lastIs0D) {
+			    lastIs0D = 0;
+			    if (*p == 10) {
+				*q++ = *p++; // skip the buffered \n
+				continue;
+			    }
+			    *q++ = 13; // add the buffered \n
+			}
+			if (*p == 13) { // buffer \n
+			    ++p;
+			    lastIs0D = 1;
+			    continue;
+			}
+			*q++ = *p++;
+		    }
+		    len = (int) (q - buffer);
+		}
+
 		xfer_upload_data(xfer, buffer, len);
 	    }
 	}
 
 	if (!xfer_done(xfer)) {
 	    pktin = sftp_recv();
+	    if (pktin)
 	    ret = xfer_upload_gotpkt(xfer, pktin);
+	    else
+		ret = 0;
 	    if (ret <= 0) {
                 if (ret == INT_MIN)        /* pktin not even freed */
                     sfree(pktin);
@@ -704,8 +863,20 @@ int sftp_put_file(char *fname, char *outfname, int recurse, int restart)
                     err = 1;
                 }
 	    }
+	    written += sizeof(buffer);
+	    if (written > total)
+		written = total;
+	} else if (userAbort) {
+	    ret = 0;
+	    break;
 	}
     }
+
+#ifdef __SFTP4TC__
+    req = fxp_fsetstat_send(fh, attrs);
+    pktin = sftp_wait_for_reply(req);
+    fxp_setstat_recv(pktin, req);
+#endif
 
     xfer_cleanup(xfer);
 
@@ -1044,6 +1215,9 @@ int sftp_cmd_ls(struct sftp_command *cmd)
 
     if (dirh == NULL) {
 	printf("Unable to open %s: %s\n", dir, fxp_error());
+#ifdef __SFTP4TC__
+	CurrentDirStruct.nnames = 0;
+#endif
     } else {
 	nnames = namesize = 0;
 	ournames = NULL;
@@ -1062,6 +1236,22 @@ int sftp_cmd_ls(struct sftp_command *cmd)
 	    }
 	    if (names->nnames == 0) {
 		fxp_free_names(names);
+
+		// server does not send "."
+		if (nnames == 0) {
+		    static struct fxp_name DOTENTRY =
+			    { ".",
+				    "drwxrwxr-x    1 unknown  unknown	 0 Jan 01 01:23 .",
+				    { 0, 0, 0, 0, 0, 0, 0, 0 }, L"." };
+
+		    if (nnames >= namesize) {
+			namesize += 1;
+			ournames = sresize(ournames, namesize,
+				struct fxp_name *);
+		    }
+		    ournames[nnames++] = fxp_dup_name(&DOTENTRY);
+		}
+
 		break;
 	    }
 
@@ -1087,6 +1277,7 @@ int sftp_cmd_ls(struct sftp_command *cmd)
         if (nnames > 0)
             qsort(ournames, nnames, sizeof(*ournames), sftp_name_compare);
 
+#ifndef __SFTP4TC__
 	/*
 	 * And print them.
 	 */
@@ -1095,6 +1286,10 @@ int sftp_cmd_ls(struct sftp_command *cmd)
 	    fxp_free_name(ournames[i]);
 	}
 	sfree(ournames);
+#else
+	CurrentDirStruct.names = ournames;
+	CurrentDirStruct.nnames = nnames;
+#endif
     }
 
     sfree(cdir);
@@ -1159,6 +1354,9 @@ int sftp_cmd_pwd(struct sftp_command *cmd)
 	not_connected();
 	return 0;
     }
+
+    if (server_output != NULL)
+	strcpy(server_output, pwd);
 
     printf("Remote directory is %s\n", pwd);
     return 1;
@@ -1516,7 +1714,9 @@ static int check_is_dir(char *dstfname)
 {
     struct sftp_packet *pktin;
     struct sftp_request *req;
+#ifndef __SFTP4TC__
     struct fxp_attrs attrs;
+#endif
     int result;
 
     req = fxp_stat_send(dstfname);
@@ -1634,7 +1834,9 @@ struct sftp_context_chmod {
 
 static int sftp_action_chmod(void *vctx, char *fname)
 {
+#ifndef __SFTP4TC__
     struct fxp_attrs attrs;
+#endif
     struct sftp_packet *pktin;
     struct sftp_request *req;
     int result;
@@ -2186,9 +2388,8 @@ static int sftp_cmd_help(struct sftp_command *cmd)
 /* ----------------------------------------------------------------------
  * Command line reading and parsing.
  */
-struct sftp_command *sftp_getcmd(FILE *fp, int mode, int modeflags)
+struct sftp_command * line2command(char * line, int mode, int modeflags)
 {
-    char *line;
     struct sftp_command *cmd;
     char *p, *q, *r;
     int quoting;
@@ -2198,21 +2399,10 @@ struct sftp_command *sftp_getcmd(FILE *fp, int mode, int modeflags)
     cmd->nwords = 0;
     cmd->wordssize = 0;
 
-    line = NULL;
-
-    if (fp) {
-	if (modeflags & 1)
-	    printf("psftp> ");
-	line = fgetline(fp);
-    } else {
-	line = ssh_sftp_get_cmdline("psftp> ", back == NULL);
-    }
-
     if (!line || !*line) {
 	cmd->obey = sftp_cmd_quit;
 	if ((mode == 0) || (modeflags & 1))
 	    printf("quit\n");
-        sfree(line);
 	return cmd;		       /* eof */
     }
 
@@ -2290,8 +2480,6 @@ struct sftp_command *sftp_getcmd(FILE *fp, int mode, int modeflags)
 	}
     }
 
-    sfree(line);
-
     /*
      * Now parse the first word and assign a function.
      */
@@ -2310,7 +2498,29 @@ struct sftp_command *sftp_getcmd(FILE *fp, int mode, int modeflags)
     return cmd;
 }
 
-static int do_sftp_init(void)
+struct sftp_command *sftp_getcmd(FILE *fp, int mode, int modeflags)
+{
+    char *line;
+    struct sftp_command *cmd;
+
+    line = NULL;
+
+    if (fp) {
+	if (modeflags & 1)
+	    printf("psftp> ");
+	line = fgetline(fp);
+    } else {
+	line = ssh_sftp_get_cmdline("psftp> ", back == NULL);
+    }
+
+    cmd = line2command(line, mode, modeflags);
+
+    sfree(line);
+
+    return cmd;
+}
+
+int do_sftp_init(void)
 {
     struct sftp_packet *pktin;
     struct sftp_request *req;
@@ -2435,6 +2645,8 @@ static int verbose = 0;
  */
 void fatalbox(const char *fmt, ...)
 {
+    set_disconnected();
+#ifndef __SFTP4TC__
     char *str, *str2;
     va_list ap;
     va_start(ap, fmt);
@@ -2446,9 +2658,12 @@ void fatalbox(const char *fmt, ...)
     sfree(str2);
 
     cleanup_exit(1);
+#endif
 }
 void modalfatalbox(const char *fmt, ...)
 {
+    set_disconnected();
+#ifndef __SFTP4TC__
     char *str, *str2;
     va_list ap;
     va_start(ap, fmt);
@@ -2460,6 +2675,7 @@ void modalfatalbox(const char *fmt, ...)
     sfree(str2);
 
     cleanup_exit(1);
+#endif
 }
 void nonfatal(const char *fmt, ...)
 {
@@ -2475,6 +2691,8 @@ void nonfatal(const char *fmt, ...)
 }
 void connection_fatal(void *frontend, const char *fmt, ...)
 {
+    set_disconnected();
+#ifndef __SFTP4TC__
     char *str, *str2;
     va_list ap;
     va_start(ap, fmt);
@@ -2486,6 +2704,7 @@ void connection_fatal(void *frontend, const char *fmt, ...)
     sfree(str2);
 
     cleanup_exit(1);
+#endif
 }
 
 void ldisc_echoedit_update(void *handle) { }
@@ -2574,8 +2793,8 @@ int from_backend_eof(void *frontend)
      * should panic.
      */
     if (!sent_eof) {
-        connection_fatal(frontend,
-                         "Received unexpected end-of-file from SFTP server");
+        // connection_fatal(frontend,
+        //                  "Received unexpected end-of-file from SFTP server");
     }
     return FALSE;
 }
@@ -2623,6 +2842,7 @@ int sftp_sendbuffer(void)
     return back->sendbuffer(backhandle);
 }
 
+#ifndef __STFP4TC__
 /*
  *  Short description of parameters.
  */
@@ -2662,12 +2882,14 @@ static void version(void)
   printf("psftp: %s\n", ver);
   cleanup_exit(1);
 }
+#endif
 
 /*
  * Connect to a host.
  */
-static int psftp_connect(char *userhost, char *user, int portnumber)
+int psftp_connect(char *userhost, char *user, int portnumber)
 {
+	Conf *conf = cfg.config;
     char *host, *realhost;
     const char *err;
     void *logctx;
@@ -2692,19 +2914,21 @@ static int psftp_connect(char *userhost, char *user, int portnumber)
      */
     if (!loaded_session) {
 	/* Try to load settings for `host' into a temporary config */
-	Conf *conf2 = conf_new();
-	conf_set_str(conf2, CONF_host, "");
-	do_defaults(host, conf2);
-	if (conf_get_str(conf2, CONF_host)[0] != '\0') {
+	struct Sftp4tc c2;
+	memcpy(&c2, &cfg, sizeof(c2));
+	c2.config = conf_new();
+	conf_set_str(c2.config, CONF_host, "");
+	do_defaults(host, &c2);
+	if (conf_get_str(c2.config, CONF_host)[0] != '\0') {
 	    /* Settings present and include hostname */
 	    /* Re-load data into the real config. */
-	    do_defaults(host, conf);
+	    do_defaults(host, &cfg);
 	} else {
 	    /* Session doesn't exist or mention a hostname. */
 	    /* Use `host' as a bare hostname. */
 	    conf_set_str(conf, CONF_host, host);
 	}
-        conf_free(conf2);
+        conf_free(c2.config);
     } else {
 	/* Patch in hostname `host' to session details. */
 	conf_set_str(conf, CONF_host, host);
@@ -2802,6 +3026,14 @@ static int psftp_connect(char *userhost, char *user, int portnumber)
     conf_set_int(conf, CONF_ssh_subsys, TRUE);
     conf_set_int(conf, CONF_nopty, TRUE);
 
+#ifdef __SFTP4TC__
+// use the specified command instead of the subsystem
+if (strlen(cfg.sftpCommand) > 0) {
+	conf_set_str(conf, CONF_remote_cmd, cfg.sftpCommand);
+	conf_set_int(conf, CONF_ssh_subsys, FALSE);
+}
+#endif
+
     /*
      * Set up fallback option, for SSH-1 servers or servers with the
      * sftp subsystem not enabled but the server binary installed
@@ -2829,6 +3061,13 @@ static int psftp_connect(char *userhost, char *user, int portnumber)
 
     back = &ssh_backend;
 
+	#ifdef __SFTP4TC__
+
+	if (1 == ProgressProc("connecting", connectMsg, 5))
+		return 1;
+
+	#endif
+
     err = back->init(NULL, &backhandle, conf,
 		     conf_get_str(conf, CONF_host),
 		     conf_get_int(conf, CONF_port),
@@ -2838,12 +3077,18 @@ static int psftp_connect(char *userhost, char *user, int portnumber)
 	fprintf(stderr, "ssh_init: %s\n", err);
 	return 1;
     }
-    logctx = log_init(NULL, conf);
+    logctx = log_init(NULL, cfg.config);
     back->provide_logctx(backhandle, logctx);
     console_provide_logctx(logctx);
+	double v = 0.99;
     while (!back->sendok(backhandle)) {
-	if (back->exitcode(backhandle) >= 0)
+	if (ssh_closed(backhandle))
 	    return 1;
+
+	v *= 0.85;
+	if (1 == ProgressProc("connecting", connectMsg, 100 - (int)(v * 100)))
+	    return 1;
+
 	if (ssh_sftp_loop_iteration() < 0) {
 	    fprintf(stderr, "ssh_init: error during SSH connection setup\n");
 	    return 1;
@@ -2873,6 +3118,7 @@ const int share_can_be_upstream = FALSE;
 /*
  * Main program. Parse arguments etc.
  */
+#ifndef __SFTP4TC__
 int psftp_main(int argc, char *argv[])
 {
     int i, ret;
@@ -2989,3 +3235,4 @@ int psftp_main(int argc, char *argv[])
 
     return ret;
 }
+#endif

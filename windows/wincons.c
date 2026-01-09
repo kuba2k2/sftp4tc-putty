@@ -11,9 +11,19 @@
 #include "storage.h"
 #include "ssh.h"
 
+extern HWND gGlobalHwnd;
+
 int console_batch_mode = FALSE;
 
 static void *console_logctx = NULL;
+
+//#define ODEBUG
+#ifdef ODEBUG
+static char buffer[256];
+#define DBG(x) 		wsprintf x; buffer[255] = 0; OutputDebugString(buffer);
+#else
+#define DBG(x)
+#endif
 
 /*
  * Clean up and exit.
@@ -29,8 +39,6 @@ void cleanup_exit(int code)
 #ifdef MSCRYPTOAPI
     crypto_wrapup();
 #endif
-
-    exit(code);
 }
 
 void set_busy_status(void *frontend, int status)
@@ -45,11 +53,13 @@ void timer_change_notify(unsigned long next)
 {
 }
 
+#ifndef __SFTP4TC__
 int verify_ssh_host_key(void *frontend, char *host, int port,
                         const char *keytype, char *keystr, char *fingerprint,
                         void (*callback)(void *ctx, int result), void *ctx)
 {
     int ret;
+#ifndef __SFTP4TC__
     HANDLE hin;
     DWORD savemode, i;
 
@@ -60,6 +70,7 @@ int verify_ssh_host_key(void *frontend, char *host, int port,
 	"The server's %s key fingerprint is:\n"
 	"%s\n"
 	"Connection abandoned.\n";
+#endif
     static const char absentmsg[] =
 	"The server's host key is not cached in the registry. You\n"
 	"have no guarantee that the server is the computer you\n"
@@ -74,6 +85,7 @@ int verify_ssh_host_key(void *frontend, char *host, int port,
 	"connection.\n"
 	"Store key in cache? (y/n) ";
 
+#ifndef __SFTP4TC__
     static const char wrongmsg_batch[] =
 	"WARNING - POTENTIAL SECURITY BREACH!\n"
 	"The server's host key does not match the one PuTTY has\n"
@@ -84,6 +96,7 @@ int verify_ssh_host_key(void *frontend, char *host, int port,
 	"The new %s key fingerprint is:\n"
 	"%s\n"
 	"Connection abandoned.\n";
+#endif
     static const char wrongmsg[] =
 	"WARNING - POTENTIAL SECURITY BREACH!\n"
 	"The server's host key does not match the one PuTTY has\n"
@@ -104,7 +117,11 @@ int verify_ssh_host_key(void *frontend, char *host, int port,
 
     static const char abandoned[] = "Connection abandoned.\n";
 
+#ifdef __SFTP4TC__
+	char buffer[2000];
+#else
     char line[32];
+#endif
 
     /*
      * Verify the key against the registry.
@@ -113,6 +130,23 @@ int verify_ssh_host_key(void *frontend, char *host, int port,
 
     if (ret == 0)		       /* success - key matched OK */
 	return 1;
+
+#ifdef __SFTP4TC__
+	if (ret == 2) {
+		sprintf(buffer, wrongmsg, keytype, fingerprint);
+	} else if (ret == 1) {
+		sprintf(buffer, absentmsg, keytype, fingerprint);
+	}
+	ret = MessageBox(gGlobalHwnd, buffer, "SFTP4TC", MB_YESNOCANCEL);
+
+	if (ret == IDCANCEL)
+		return 0;
+
+	if (ret == IDYES)
+		store_host_key(host, port, keytype, keystr);
+
+	return 1;
+#else
 
     if (ret == 2) {		       /* key was different */
 	if (console_batch_mode) {
@@ -146,12 +180,15 @@ int verify_ssh_host_key(void *frontend, char *host, int port,
 	fprintf(stderr, abandoned);
         return 0;
     }
+#endif
 }
+#endif
 
 void update_specials_menu(void *frontend)
 {
 }
 
+#ifndef __SFTP4TC__
 /*
  * Ask whether the selected algorithm is acceptable (since it was
  * below the configured 'warn' threshold).
@@ -335,6 +372,7 @@ void pgp_fingerprints(void)
 	  "Original PuTTY Master Key (DSA, 1024-bit):\n"
 	  "  " PGP_DSA_MASTER_KEY_FP "\n", stdout);
 }
+#endif
 
 void console_provide_logctx(void *logctx)
 {
@@ -352,6 +390,9 @@ static void console_data_untrusted(HANDLE hout, const char *data, int len)
     /* FIXME: control-character filtering */
     WriteFile(hout, data, len, &dummy, NULL);
 }
+
+char * console_password;
+extern int getPasswordDialog(char const * const, int, char * const, int);
 
 int console_get_userpass_input(prompts_t *p,
                                const unsigned char *in, int inlen)
@@ -414,7 +455,27 @@ int console_get_userpass_input(prompts_t *p,
     }
 
     for (curr_prompt = 0; curr_prompt < p->n_prompts; curr_prompt++) {
+		int r;
+		prompt_t *pr = p->prompts[curr_prompt];
 
+		DBG((buffer, "[PSFTP] %s\r\n", pr->prompt));
+		if (console_password) {
+			DBG((buffer, "[PSFTP] using provided password %s\r\n", console_password));
+			strncpy(pr->result, console_password, pr->resultsize - 1);
+			pr->result[pr->resultsize - 1] = '\0';
+			free(console_password);
+			console_password = 0;
+			continue;
+		}
+		DBG((buffer, "[PSFTP] reading prompt\r\n"));
+		r = getPasswordDialog(pr->prompt, 
+			pr->echo, 
+			pr->result, 
+			(int)pr->resultsize);
+		DBG((buffer, "[PSFTP] got %d : %s\r\n", r, pr->result));
+		if (!r) return 0;
+
+		/*
 	DWORD savemode, newmode;
         int len;
 	prompt_t *pr = p->prompts[curr_prompt];
@@ -460,10 +521,11 @@ int console_get_userpass_input(prompts_t *p,
 	}
 
         if (len < 0) {
-            return 0;                  /* failure due to read error */
+            return 0;                  /* failure due to read error
         }
 
 	pr->result[len] = '\0';
+	*/
     }
 
     return 1; /* success */

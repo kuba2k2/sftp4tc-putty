@@ -184,6 +184,9 @@ int create_directory(const char *name);
  */
 char *dir_file_cat(const char *dir, const char *file);
 
+extern char connectMsg[256];
+extern int connectPercent;
+
 /*
  * Return a pointer to the portion of str that comes after the last
  * path component separator.

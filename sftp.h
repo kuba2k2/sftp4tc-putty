@@ -1,3 +1,5 @@
+#ifndef __SFTP_H__
+#define __SFTP_H__
 /*
  * sftp.h: definitions for SFTP and the sftp.c routines.
  */
@@ -107,11 +109,18 @@ struct fxp_handle {
 struct fxp_name {
     char *filename, *longname;
     struct fxp_attrs attrs;
+    // added to provide unicode support
+    wchar_t * ucFilename;
 };
 
 struct fxp_names {
     int nnames;
     struct fxp_name *names;
+};
+
+struct my_fxp_names {
+    int nnames;
+    struct fxp_name **names;
 };
 
 struct sftp_request;
@@ -264,6 +273,51 @@ int xfer_upload_ready(struct fxp_xfer *xfer);
 void xfer_upload_data(struct fxp_xfer *xfer, char *buffer, int len);
 int xfer_upload_gotpkt(struct fxp_xfer *xfer, struct sftp_packet *pktin);
 
+int xfer_tail_complete(struct fxp_xfer *xfer);
 int xfer_done(struct fxp_xfer *xfer);
 void xfer_set_error(struct fxp_xfer *xfer);
 void xfer_cleanup(struct fxp_xfer *xfer);
+#ifndef TREE234_H
+	struct config_tag {
+		void * tree;
+	};
+#endif
+
+#ifndef DONE_TYPEDEFS
+#define DONE_TYPEDEFS
+typedef struct conf_tag Conf;
+typedef struct backend_tag Backend;
+typedef struct terminal_tag Terminal;
+#endif
+
+struct Sftp4tc {
+	// original handle
+	Conf * config;
+
+	// values copied from config
+
+    // selected session
+    char session[512];
+	char host[512];
+	int port;
+
+	// plugin specific
+    int saved;
+    int codePage;
+    // cfg values
+    int cacheFolders;
+    int hideDotNames;
+    char defChMod[32];
+    char exeChMod[32];
+    char exeExtensions[1024];
+    char homeDir[1024];
+    char sftpCommand[1024];
+
+	char iniPath[1024];
+	int storePassword;
+
+	int copyMe;
+
+};
+
+#endif // __SFTP_H__

@@ -234,6 +234,7 @@ void add_prompt(prompts_t *p, char *promptstr, int echo)
     pr->echo = echo;
     pr->result = NULL;
     pr->resultsize = 0;
+	prompt_ensure_result_size(pr, 128);
     p->n_prompts++;
     p->prompts = sresize(p->prompts, p->n_prompts, prompt_t *);
     p->prompts[p->n_prompts-1] = pr;
@@ -292,6 +293,16 @@ char *dupstr(const char *s)
         strcpy(p, s);
     }
     return p;
+}
+
+wchar_t *dupwstr(const wchar_t *s) {
+  wchar_t *p = NULL;
+  if (s) {
+    int len = (int)wcslen(s);
+    p = snewn(len + 1, wchar_t);
+    wcscpy(p, s);
+  }
+  return p;
 }
 
 /* Allocate the concatenation of N strings. Terminate arg list with NULL. */
@@ -729,6 +740,10 @@ void mlog(char *file, int line)
 }
 #endif
 
+#ifdef TRACK_MEM
+static int INSIDE = 1;
+static int N;
+#endif
 void *safemalloc(size_t n, size_t size)
 {
     void *p;
@@ -760,6 +775,13 @@ void *safemalloc(size_t n, size_t size)
 #ifdef MALLOC_LOG
     if (fp)
 	fprintf(fp, "malloc(%d) returns %p\n", size, p);
+#endif
+#ifdef TRACK_MEM
+	if (!INSIDE) {
+		INSIDE = 1;
+		debug(("%4d malloc(%4d) -> %p\r\n", ++N, size, p));
+		INSIDE = 0;
+	}
 #endif
     return p;
 }

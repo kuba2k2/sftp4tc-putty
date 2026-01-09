@@ -10,8 +10,11 @@
 #include "int64.h"
 #include "winsecur.h"
 
+extern HANDLE myCreateFile(const char * name, DWORD a, DWORD b, LPSECURITY_ATTRIBUTES p, DWORD d, DWORD e, HANDLE f);
+
 char *get_ttymode(void *frontend, const char *mode) { return NULL; }
 
+#ifndef __SFTP4TC__
 int get_userpass_input(prompts_t *p, const unsigned char *in, int inlen)
 {
     int ret;
@@ -20,6 +23,7 @@ int get_userpass_input(prompts_t *p, const unsigned char *in, int inlen)
 	ret = console_get_userpass_input(p, in, inlen);
     return ret;
 }
+#endif
 
 void platform_get_x11_auth(struct X11Display *display, Conf *conf)
 {
@@ -95,7 +99,7 @@ RFile *open_existing_file(const char *name, uint64 *size,
     HANDLE h;
     RFile *ret;
 
-    h = CreateFile(name, GENERIC_READ, FILE_SHARE_READ, NULL,
+    h = myCreateFile(name, GENERIC_READ, FILE_SHARE_READ, NULL,
 		   OPEN_EXISTING, 0, 0);
     if (h == INVALID_HANDLE_VALUE)
 	return NULL;
@@ -151,7 +155,7 @@ WFile *open_new_file(const char *name, long perms)
     HANDLE h;
     WFile *ret;
 
-    h = CreateFile(name, GENERIC_WRITE, 0, NULL,
+    h = myCreateFile(name, GENERIC_WRITE, 0, NULL,
 		   CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
     if (h == INVALID_HANDLE_VALUE)
 	return NULL;
@@ -167,7 +171,7 @@ WFile *open_existing_wfile(const char *name, uint64 *size)
     HANDLE h;
     WFile *ret;
 
-    h = CreateFile(name, GENERIC_WRITE, FILE_SHARE_READ, NULL,
+    h = myCreateFile(name, GENERIC_WRITE, FILE_SHARE_READ, NULL,
 		   OPEN_EXISTING, 0, 0);
     if (h == INVALID_HANDLE_VALUE)
 	return NULL;
@@ -522,6 +526,7 @@ int do_eventsel_loop(HANDLE other_event)
         /* no need to initialise next here because we can never get
          * WAIT_TIMEOUT */
     }
+	if (ticks > 1000) ticks = 1000;
 
     handles = handle_get_events(&nhandles);
     handles = sresize(handles, nhandles+2, HANDLE);
@@ -769,6 +774,7 @@ void platform_psftp_post_option_setup(void)
 /* ----------------------------------------------------------------------
  * Main program. Parse arguments etc.
  */
+#ifndef __SFTP4TC__
 int main(int argc, char *argv[])
 {
     int ret;
@@ -779,3 +785,4 @@ int main(int argc, char *argv[])
 
     return ret;
 }
+#endif

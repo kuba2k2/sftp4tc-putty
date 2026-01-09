@@ -13,6 +13,8 @@
 #include "tree234.h"
 #include "sftp.h"
 
+extern wchar_t * toWideChar(char * str);
+
 struct sftp_packet {
     char *data;
     unsigned length, maxlen;
@@ -24,6 +26,13 @@ static const char *fxp_error_message;
 static int fxp_errtype;
 
 static void fxp_internal_error(const char *msg);
+
+int disconnected = 1;
+
+void set_disconnected(void)
+{
+	disconnected = 1;
+}
 
 /* ----------------------------------------------------------------------
  * SFTP packet construction functions.
@@ -415,6 +424,12 @@ static int fxp_got_status(struct sftp_packet *pktin)
 	"operation unsupported",
     };
 
+	if (pktin==NULL) {
+		set_disconnected();
+		fxp_error_message = messages[7];
+		return -1;
+	}
+
     if (pktin->type != SSH_FXP_STATUS) {
 	fxp_error_message = "expected FXP_STATUS packet";
 	fxp_errtype = -1;
@@ -451,6 +466,12 @@ const char *fxp_error(void)
 {
     return fxp_error_message;
 }
+
+const int fxp_disconnected(void)
+{
+	return disconnected;
+}
+
 
 int fxp_error_type(void)
 {
@@ -521,7 +542,8 @@ struct sftp_request *fxp_realpath_send(const char *path)
 char *fxp_realpath_recv(struct sftp_packet *pktin, struct sftp_request *req)
 {
     sfree(req);
-
+	if (!pktin)
+		return 0;
     if (pktin->type == SSH_FXP_NAME) {
 	unsigned long count;
 	char *path;
@@ -573,7 +595,8 @@ struct fxp_handle *fxp_open_recv(struct sftp_packet *pktin,
 				 struct sftp_request *req)
 {
     sfree(req);
-
+	if (!pktin)
+		return 0;
     if (pktin->type == SSH_FXP_HANDLE) {
 	char *hstring;
 	struct fxp_handle *handle;
@@ -616,6 +639,8 @@ struct fxp_handle *fxp_opendir_recv(struct sftp_packet *pktin,
 				    struct sftp_request *req)
 {
     sfree(req);
+	if (!pktin)
+		return 0;
     if (pktin->type == SSH_FXP_HANDLE) {
 	char *hstring;
 	struct fxp_handle *handle;
@@ -661,6 +686,7 @@ struct sftp_request *fxp_close_send(struct fxp_handle *handle)
 void fxp_close_recv(struct sftp_packet *pktin, struct sftp_request *req)
 {
     sfree(req);
+	if (!pktin) return;
     fxp_got_status(pktin);
     sftp_pkt_free(pktin);
 }
@@ -683,6 +709,8 @@ int fxp_mkdir_recv(struct sftp_packet *pktin, struct sftp_request *req)
 {
     int id;
     sfree(req);
+		if (!pktin)
+		return 0;
     id = fxp_got_status(pktin);
     sftp_pkt_free(pktin);
     if (id != 1) {
@@ -708,6 +736,8 @@ int fxp_rmdir_recv(struct sftp_packet *pktin, struct sftp_request *req)
 {
     int id;
     sfree(req);
+	if (!pktin)
+		return 0;
     id = fxp_got_status(pktin);
     sftp_pkt_free(pktin);
     if (id != 1) {
@@ -733,6 +763,8 @@ int fxp_remove_recv(struct sftp_packet *pktin, struct sftp_request *req)
 {
     int id;
     sfree(req);
+	if (!pktin)
+		return 0;
     id = fxp_got_status(pktin);
     sftp_pkt_free(pktin);
     if (id != 1) {
@@ -760,6 +792,8 @@ int fxp_rename_recv(struct sftp_packet *pktin, struct sftp_request *req)
 {
     int id;
     sfree(req);
+	if (!pktin)
+		return 0;
     id = fxp_got_status(pktin);
     sftp_pkt_free(pktin);
     if (id != 1) {
@@ -789,6 +823,8 @@ int fxp_stat_recv(struct sftp_packet *pktin, struct sftp_request *req,
 		  struct fxp_attrs *attrs)
 {
     sfree(req);
+	if (!pktin)
+		return 0;
     if (pktin->type == SSH_FXP_ATTRS) {
 	if (!sftp_pkt_getattrs(pktin, attrs)) {
 	    fxp_internal_error("malformed SSH_FXP_ATTRS packet");
@@ -822,6 +858,8 @@ int fxp_fstat_recv(struct sftp_packet *pktin, struct sftp_request *req,
 		   struct fxp_attrs *attrs)
 {
     sfree(req);
+	if (!pktin)
+		return 0;
     if (pktin->type == SSH_FXP_ATTRS) {
 	if (!sftp_pkt_getattrs(pktin, attrs)) {
 	    fxp_internal_error("malformed SSH_FXP_ATTRS packet");
@@ -859,6 +897,8 @@ int fxp_setstat_recv(struct sftp_packet *pktin, struct sftp_request *req)
 {
     int id;
     sfree(req);
+	if (!pktin)
+		return 0;
     id = fxp_got_status(pktin);
     sftp_pkt_free(pktin);
     if (id != 1) {
@@ -887,6 +927,8 @@ int fxp_fsetstat_recv(struct sftp_packet *pktin, struct sftp_request *req)
 {
     int id;
     sfree(req);
+	if (!pktin)
+		return 0;
     id = fxp_got_status(pktin);
     sftp_pkt_free(pktin);
     if (id != 1) {
@@ -922,6 +964,8 @@ int fxp_read_recv(struct sftp_packet *pktin, struct sftp_request *req,
 		  char *buffer, int len)
 {
     sfree(req);
+	if (!pktin)
+		return 0;
     if (pktin->type == SSH_FXP_DATA) {
 	char *str;
 	int rlen;
@@ -969,6 +1013,8 @@ struct fxp_names *fxp_readdir_recv(struct sftp_packet *pktin,
 				   struct sftp_request *req)
 {
     sfree(req);
+	if (!pktin)
+		return 0;
     if (pktin->type == SSH_FXP_NAME) {
 	struct fxp_names *ret;
 	unsigned long i;
@@ -1020,6 +1066,7 @@ struct fxp_names *fxp_readdir_recv(struct sftp_packet *pktin,
 	    }
 	    ret->names[i].filename = mkstr(str1, len1);
 	    ret->names[i].longname = mkstr(str2, len2);
+			ret->names[i].ucFilename = toWideChar(ret->names[i].filename);
 	}
         sftp_pkt_free(pktin);
 	return ret;
@@ -1054,6 +1101,8 @@ struct sftp_request *fxp_write_send(struct fxp_handle *handle,
 int fxp_write_recv(struct sftp_packet *pktin, struct sftp_request *req)
 {
     sfree(req);
+	if (!pktin)
+		return 0;
     fxp_got_status(pktin);
     sftp_pkt_free(pktin);
     return fxp_errtype == SSH_FX_OK;
@@ -1084,6 +1133,7 @@ struct fxp_name *fxp_dup_name(struct fxp_name *name)
     ret->filename = dupstr(name->filename);
     ret->longname = dupstr(name->longname);
     ret->attrs = name->attrs;	       /* structure copy */
+	ret->ucFilename = dupwstr(name->ucFilename);
     return ret;
 }
 
@@ -1129,6 +1179,7 @@ struct fxp_xfer {
     struct req *head, *tail;
 };
 
+#define NPACKETS 8
 static struct fxp_xfer *xfer_init(struct fxp_handle *fh, uint64 offset)
 {
     struct fxp_xfer *xfer = snew(struct fxp_xfer);
@@ -1137,7 +1188,7 @@ static struct fxp_xfer *xfer_init(struct fxp_handle *fh, uint64 offset)
     xfer->offset = offset;
     xfer->head = xfer->tail = NULL;
     xfer->req_totalsize = 0;
-    xfer->req_maxsize = 1048576;
+	xfer->req_maxsize = 32768 * NPACKETS; // prefetch NPACKETS
     xfer->err = 0;
     xfer->filesize = uint64_make(ULONG_MAX, ULONG_MAX);
     xfer->furthestdata = uint64_make(0, 0);
@@ -1152,6 +1203,11 @@ int xfer_done(struct fxp_xfer *xfer)
      * outstanding requests.
      */
     return (xfer->eof || xfer->err) && !xfer->head;
+}
+
+int xfer_tail_complete(struct fxp_xfer *xfer)
+{
+	return xfer->tail->complete;
 }
 
 void xfer_download_queue(struct fxp_xfer *xfer)

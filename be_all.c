@@ -14,7 +14,7 @@
  * have tiny little source modules containing nothing but
  * declarations of appname, for as long as I can...
  */
-const char *const appname = "PuTTY";
+const char *const appname = "SFTP4TC based on PuTTY";
 
 #ifdef TELNET_DEFAULT
 const int be_default_protocol = PROT_TELNET;
@@ -24,8 +24,8 @@ const int be_default_protocol = PROT_SSH;
 
 Backend *backends[] = {
     &ssh_backend,
-    &telnet_backend,
-    &rlogin_backend,
-    &raw_backend,
+//    &telnet_backend,
+//    &rlogin_backend,
+//    &raw_backend,
     NULL
 };

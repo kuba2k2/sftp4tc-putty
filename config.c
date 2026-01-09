@@ -19,7 +19,7 @@ void conf_radiobutton_handler(union control *ctrl, void *dlg,
 			      void *data, int event)
 {
     int button;
-    Conf *conf = (Conf *)data;
+	struct Sftp4tc * sftp4tc = (struct Sftp4tc *)data; Conf *conf = (Conf *)sftp4tc->config;
 
     /*
      * For a standard radio button set, the context parameter gives
@@ -48,7 +48,7 @@ void conf_checkbox_handler(union control *ctrl, void *dlg,
 			   void *data, int event)
 {
     int key, invert;
-    Conf *conf = (Conf *)data;
+	struct Sftp4tc * sftp4tc = (struct Sftp4tc *)data; Conf *conf = (Conf *)sftp4tc->config;
 
     /*
      * For a standard checkbox, the context parameter gives the
@@ -93,7 +93,7 @@ void conf_editbox_handler(union control *ctrl, void *dlg,
      */
     int key = ctrl->editbox.context.i;
     int length = ctrl->editbox.context2.i;
-    Conf *conf = (Conf *)data;
+	struct Sftp4tc * sftp4tc = (struct Sftp4tc *)data; Conf *conf = (Conf *)sftp4tc->config;
 
     if (length > 0) {
 	if (event == EVENT_REFRESH) {
@@ -128,7 +128,7 @@ void conf_filesel_handler(union control *ctrl, void *dlg,
 			  void *data, int event)
 {
     int key = ctrl->fileselect.context.i;
-    Conf *conf = (Conf *)data;
+	struct Sftp4tc * sftp4tc = (struct Sftp4tc *)data; Conf *conf = (Conf *)sftp4tc->config;
 
     if (event == EVENT_REFRESH) {
 	dlg_filesel_set(ctrl, dlg, conf_get_filename(conf, key));
@@ -143,7 +143,7 @@ void conf_fontsel_handler(union control *ctrl, void *dlg,
 			  void *data, int event)
 {
     int key = ctrl->fontselect.context.i;
-    Conf *conf = (Conf *)data;
+	struct Sftp4tc * sftp4tc = (struct Sftp4tc *)data; Conf *conf = (Conf *)sftp4tc->config;
 
     if (event == EVENT_REFRESH) {
 	dlg_fontsel_set(ctrl, dlg, conf_get_fontspec(conf, key));
@@ -157,7 +157,8 @@ void conf_fontsel_handler(union control *ctrl, void *dlg,
 static void config_host_handler(union control *ctrl, void *dlg,
 				void *data, int event)
 {
-    Conf *conf = (Conf *)data;
+	struct Sftp4tc * sftp4tc = (struct Sftp4tc *)data;
+	Conf *conf = (Conf *)sftp4tc->config;
 
     /*
      * This function works just like the standard edit box handler,
@@ -189,7 +190,7 @@ static void config_host_handler(union control *ctrl, void *dlg,
 static void config_port_handler(union control *ctrl, void *dlg,
 				void *data, int event)
 {
-    Conf *conf = (Conf *)data;
+	struct Sftp4tc * sftp4tc = (struct Sftp4tc *)data; Conf *conf = (Conf *)sftp4tc->config;
     char buf[80];
 
     /*
@@ -239,7 +240,7 @@ void config_protocolbuttons_handler(union control *ctrl, void *dlg,
 				    void *data, int event)
 {
     int button;
-    Conf *conf = (Conf *)data;
+	struct Sftp4tc * sftp4tc = (struct Sftp4tc *)data; Conf *conf = (Conf *)sftp4tc->config;
     struct hostport *hp = (struct hostport *)ctrl->radio.context.p;
 
     /*
@@ -293,7 +294,7 @@ static void loggingbuttons_handler(union control *ctrl, void *dlg,
 				   void *data, int event)
 {
     int button;
-    Conf *conf = (Conf *)data;
+	struct Sftp4tc * sftp4tc = (struct Sftp4tc *)data; Conf *conf = (Conf *)sftp4tc->config;
     /* This function works just like the standard radio-button handler,
      * but it has to fall back to "no logging" in situations where the
      * configured logging type isn't applicable.
@@ -322,7 +323,7 @@ static void numeric_keypad_handler(union control *ctrl, void *dlg,
 				   void *data, int event)
 {
     int button;
-    Conf *conf = (Conf *)data;
+	struct Sftp4tc * sftp4tc = (struct Sftp4tc *)data; Conf *conf = (Conf *)sftp4tc->config;
     /*
      * This function works much like the standard radio button
      * handler, but it has to handle two fields in Conf.
@@ -352,7 +353,7 @@ static void numeric_keypad_handler(union control *ctrl, void *dlg,
 static void cipherlist_handler(union control *ctrl, void *dlg,
 			       void *data, int event)
 {
-    Conf *conf = (Conf *)data;
+	struct Sftp4tc * sftp4tc = (struct Sftp4tc *)data; Conf *conf = (Conf *)sftp4tc->config;
     if (event == EVENT_REFRESH) {
 	int i;
 
@@ -398,7 +399,7 @@ static void cipherlist_handler(union control *ctrl, void *dlg,
 static void gsslist_handler(union control *ctrl, void *dlg,
 			    void *data, int event)
 {
-    Conf *conf = (Conf *)data;
+	struct Sftp4tc * sftp4tc = (struct Sftp4tc *)data; Conf *conf = (Conf *)sftp4tc->config;
     if (event == EVENT_REFRESH) {
 	int i;
 
@@ -425,7 +426,7 @@ static void gsslist_handler(union control *ctrl, void *dlg,
 static void kexlist_handler(union control *ctrl, void *dlg,
 			    void *data, int event)
 {
-    Conf *conf = (Conf *)data;
+	struct Sftp4tc * sftp4tc = (struct Sftp4tc *)data; Conf *conf = (Conf *)sftp4tc->config;
     if (event == EVENT_REFRESH) {
 	int i;
 
@@ -469,7 +470,7 @@ static void kexlist_handler(union control *ctrl, void *dlg,
 static void hklist_handler(union control *ctrl, void *dlg,
                             void *data, int event)
 {
-    Conf *conf = (Conf *)data;
+	struct Sftp4tc * sftp4tc = (struct Sftp4tc *)data; Conf *conf = (Conf *)sftp4tc->config;
     if (event == EVENT_REFRESH) {
         int i;
 
@@ -512,7 +513,7 @@ static void hklist_handler(union control *ctrl, void *dlg,
 static void printerbox_handler(union control *ctrl, void *dlg,
 			       void *data, int event)
 {
-    Conf *conf = (Conf *)data;
+	struct Sftp4tc * sftp4tc = (struct Sftp4tc *)data; Conf *conf = (Conf *)sftp4tc->config;
     if (event == EVENT_REFRESH) {
 	int nprinters, i;
 	printer_enum *pe;
@@ -548,7 +549,7 @@ static void printerbox_handler(union control *ctrl, void *dlg,
 static void codepage_handler(union control *ctrl, void *dlg,
 			     void *data, int event)
 {
-    Conf *conf = (Conf *)data;
+	struct Sftp4tc * sftp4tc = (struct Sftp4tc *)data; Conf *conf = (Conf *)sftp4tc->config;
     if (event == EVENT_REFRESH) {
 	int i;
 	const char *cp, *thiscp;
@@ -572,7 +573,7 @@ static void codepage_handler(union control *ctrl, void *dlg,
 static void sshbug_handler(union control *ctrl, void *dlg,
 			   void *data, int event)
 {
-    Conf *conf = (Conf *)data;
+	struct Sftp4tc * sftp4tc = (struct Sftp4tc *)data; Conf *conf = (Conf *)sftp4tc->config;
     if (event == EVENT_REFRESH) {
         /*
          * We must fetch the previously configured value from the Conf
@@ -602,6 +603,11 @@ static void sshbug_handler(union control *ctrl, void *dlg,
     }
 }
 
+static void inipath_handler(union control *ctrl, void *dlg,
+							void *data, int event)
+{
+}
+
 struct sessionsaver_data {
     union control *editbox, *listbox, *loadbutton, *savebutton, *delbutton;
     union control *okbutton, *cancelbutton;
@@ -624,7 +630,7 @@ static void sessionsaver_data_free(void *ssdv)
  * failure.
  */
 static int load_selected_session(struct sessionsaver_data *ssd,
-				 void *dlg, Conf *conf, int *maybe_launch)
+				 void *dlg, struct Sftp4tc *conf, int *maybe_launch)
 {
     int i = dlg_listbox_index(ssd->listbox, dlg);
     int isdef;
@@ -645,12 +651,18 @@ static int load_selected_session(struct sessionsaver_data *ssd,
     return 1;
 }
 
+static int inSelect;
+extern char theSelectedSession[512];
 static void sessionsaver_handler(union control *ctrl, void *dlg,
 				 void *data, int event)
 {
-    Conf *conf = (Conf *)data;
+	struct Sftp4tc *conf = (struct Sftp4tc *)data;
     struct sessionsaver_data *ssd =
 	(struct sessionsaver_data *)ctrl->generic.context.p;
+
+	if (ssd->savedsession)
+		strncpy(theSelectedSession, ssd->savedsession, 512);
+
 
     if (event == EVENT_REFRESH) {
 	if (ctrl == ssd->editbox) {
@@ -661,6 +673,12 @@ static void sessionsaver_handler(union control *ctrl, void *dlg,
 	    dlg_listbox_clear(ctrl, dlg);
 	    for (i = 0; i < ssd->sesslist.nsessions; i++)
 		dlg_listbox_add(ctrl, dlg, ssd->sesslist.sessions[i]);
+		if (*ssd->savedsession && !inSelect) {
+				int mbl = FALSE;
+				inSelect = 1;
+				dlg_listbox_select_string(ssd->listbox, dlg, ssd->savedsession);
+				inSelect = 0;
+		}
 	    dlg_update_done(ctrl, dlg);
 	}
     } else if (event == EVENT_VALCHANGE) {
@@ -682,7 +700,8 @@ static void sessionsaver_handler(union control *ctrl, void *dlg,
 	    if (top == ssd->sesslist.nsessions) {
 	        top -= 1;
 	    }
-	    dlg_listbox_select(ssd->listbox, dlg, top);
+		if (ssd->listbox)
+			dlg_listbox_select(ssd->listbox, dlg, top);
 	}
     } else if (event == EVENT_ACTION) {
 	int mbl = FALSE;
@@ -697,24 +716,28 @@ static void sessionsaver_handler(union control *ctrl, void *dlg,
 	     * contains a hostname.
 	     */
 	    if (load_selected_session(ssd, dlg, conf, &mbl) &&
-		(mbl && ctrl == ssd->listbox && conf_launchable(conf))) {
+		(mbl && ctrl == ssd->listbox && conf_launchable(conf->config))) {
 		dlg_end(dlg, 1);       /* it's all over, and succeeded */
 	    }
 	} else if (ctrl == ssd->savebutton) {
 	    int isdef = !strcmp(ssd->savedsession, "Default Settings");
 	    if (!ssd->savedsession[0]) {
-		int i = dlg_listbox_index(ssd->listbox, dlg);
-		if (i < 0) {
-		    dlg_beep(dlg);
-		    return;
-		}
-		isdef = !strcmp(ssd->sesslist.sessions[i], "Default Settings");
-                sfree(ssd->savedsession);
-                ssd->savedsession = dupstr(isdef ? "" :
-                                           ssd->sesslist.sessions[i]);
+			if (ssd->listbox) {
+				int i = dlg_listbox_index(ssd->listbox, dlg);
+				if (i < 0) {
+					dlg_beep(dlg);
+					return;
+				}
+				isdef = !strcmp(ssd->sesslist.sessions[i], "Default Settings");
+				sfree(ssd->savedsession);
+				ssd->savedsession = dupstr(isdef ? "" :
+					ssd->sesslist.sessions[i]);
+			}
+			else
+				ssd->savedsession = dupstr(conf->session);
 	    }
             {
-                char *errmsg = save_settings(ssd->savedsession, conf);
+                char *errmsg = save_settings(ssd->savedsession, conf->config);
                 if (errmsg) {
                     dlg_error_msg(dlg, errmsg);
                     sfree(errmsg);
@@ -723,7 +746,8 @@ static void sessionsaver_handler(union control *ctrl, void *dlg,
 	    get_sesslist(&ssd->sesslist, FALSE);
 	    get_sesslist(&ssd->sesslist, TRUE);
 	    dlg_refresh(ssd->editbox, dlg);
-	    dlg_refresh(ssd->listbox, dlg);
+		if (ssd->listbox)
+			dlg_refresh(ssd->listbox, dlg);
 	} else if (!ssd->midsession &&
 		   ssd->delbutton && ctrl == ssd->delbutton) {
 	    int i = dlg_listbox_index(ssd->listbox, dlg);
@@ -749,22 +773,24 @@ static void sessionsaver_handler(union control *ctrl, void *dlg,
 	     * valid host name in it, then load it and go.
 	     */
 	    if (dlg_last_focused(ctrl, dlg) == ssd->listbox &&
-		!conf_launchable(conf)) {
-		Conf *conf2 = conf_new();
-		int mbl = FALSE;
-		if (!load_selected_session(ssd, dlg, conf2, &mbl)) {
-		    dlg_beep(dlg);
-		    conf_free(conf2);
-		    return;
-		}
+		!conf_launchable(conf->config)) {
+			struct Sftp4tc c2;
+			int imbl = FALSE;
+			memcpy(&c2, conf, sizeof(c2));
+			c2.config = conf_new();
+			if (!load_selected_session(ssd, dlg, &c2, &imbl)) {
+				dlg_beep(dlg);
+				conf_free(c2.config);
+				return;
+			}
 		/* If at this point we have a valid session, go! */
-		if (mbl && conf_launchable(conf2)) {
-		    conf_copy_into(conf, conf2);
+					if (mbl && conf_launchable(c2.config)) {
+						conf_copy_into(conf->config, c2.config);
 		    dlg_end(dlg, 1);
 		} else
 		    dlg_beep(dlg);
 
-		conf_free(conf2);
+					conf_free(c2.config);
                 return;
 	    }
 
@@ -772,7 +798,7 @@ static void sessionsaver_handler(union control *ctrl, void *dlg,
 	     * Otherwise, do the normal thing: if we have a valid
 	     * session, get going.
 	     */
-	    if (conf_launchable(conf)) {
+	    if (conf_launchable(conf->config)) {
 		dlg_end(dlg, 1);
 	    } else
 		dlg_beep(dlg);
@@ -789,7 +815,7 @@ struct charclass_data {
 static void charclass_handler(union control *ctrl, void *dlg,
 			      void *data, int event)
 {
-    Conf *conf = (Conf *)data;
+	struct Sftp4tc * sftp4tc = (struct Sftp4tc *)data; Conf *conf = (Conf *)sftp4tc->config;
     struct charclass_data *ccd =
 	(struct charclass_data *)ctrl->generic.context.p;
 
@@ -844,7 +870,7 @@ static const char *const colours[] = {
 static void colour_handler(union control *ctrl, void *dlg,
 			    void *data, int event)
 {
-    Conf *conf = (Conf *)data;
+	struct Sftp4tc * sftp4tc = (struct Sftp4tc *)data; Conf *conf = (Conf *)sftp4tc->config;
     struct colour_data *cd =
 	(struct colour_data *)ctrl->generic.context.p;
     int update = FALSE, clear = FALSE, r, g, b;
@@ -953,7 +979,7 @@ struct ttymodes_data {
 static void ttymodes_handler(union control *ctrl, void *dlg,
 			     void *data, int event)
 {
-    Conf *conf = (Conf *)data;
+	struct Sftp4tc * sftp4tc = (struct Sftp4tc *)data; Conf *conf = (Conf *)sftp4tc->config;
     struct ttymodes_data *td =
 	(struct ttymodes_data *)ctrl->generic.context.p;
 
@@ -1040,7 +1066,7 @@ struct environ_data {
 static void environ_handler(union control *ctrl, void *dlg,
 			    void *data, int event)
 {
-    Conf *conf = (Conf *)data;
+	struct Sftp4tc * sftp4tc = (struct Sftp4tc *)data; Conf *conf = (Conf *)sftp4tc->config;
     struct environ_data *ed =
 	(struct environ_data *)ctrl->generic.context.p;
 
@@ -1116,7 +1142,7 @@ struct portfwd_data {
 static void portfwd_handler(union control *ctrl, void *dlg,
 			    void *data, int event)
 {
-    Conf *conf = (Conf *)data;
+	struct Sftp4tc * sftp4tc = (struct Sftp4tc *)data; Conf *conf = (Conf *)sftp4tc->config;
     struct portfwd_data *pfd =
 	(struct portfwd_data *)ctrl->generic.context.p;
 
@@ -1174,8 +1200,8 @@ static void portfwd_handler(union control *ctrl, void *dlg,
 	    else if (whichbutton == 2)
 		family = "6";
 	    else
-#endif
 		family = "";
+#endif
 
 	    whichbutton = dlg_radiobutton_get(pfd->direction, dlg);
 	    if (whichbutton == 0)
@@ -1280,7 +1306,7 @@ struct manual_hostkey_data {
 static void manual_hostkey_handler(union control *ctrl, void *dlg,
                                    void *data, int event)
 {
-    Conf *conf = (Conf *)data;
+	struct Sftp4tc * sftp4tc = (struct Sftp4tc *)data; Conf *conf = (Conf *)sftp4tc->config;
     struct manual_hostkey_data *mh =
 	(struct manual_hostkey_data *)ctrl->generic.context.p;
 
@@ -1358,7 +1384,10 @@ void setup_config_box(struct controlbox *b, int midsession,
 	ctrl_alloc_with_free(b, sizeof(struct sessionsaver_data),
                              sessionsaver_data_free);
     memset(ssd, 0, sizeof(*ssd));
-    ssd->savedsession = dupstr("");
+	if (midsession)
+		ssd->savedsession = dupstr(theSelectedSession);
+	else
+		ssd->savedsession = dupstr("");
     ssd->midsession = midsession;
 
     /*
@@ -1407,6 +1436,13 @@ void setup_config_box(struct controlbox *b, int midsession,
 	hp->port = c;
 	ctrl_columns(s, 1, 100);
 
+#ifdef __SFTP4TC__
+			ctrl_radiobuttons(s, "Connection type:", NO_SHORTCUT, 4,
+				HELPCTX(session_hostname),
+				config_protocolbuttons_handler, P(hp),
+				"SSH", 's', I(PROT_SSH),
+				NULL);
+#else
 	if (!backend_from_proto(PROT_SSH)) {
 	    ctrl_radiobuttons(s, "Connection type:", NO_SHORTCUT, 3,
 			      HELPCTX(session_hostname),
@@ -1425,6 +1461,7 @@ void setup_config_box(struct controlbox *b, int midsession,
 			      "SSH", 's', I(PROT_SSH),
 			      NULL);
 	}
+#endif
     }
 
     /*
@@ -1439,6 +1476,8 @@ void setup_config_box(struct controlbox *b, int midsession,
 				HELPCTX(session_saved),
 				sessionsaver_handler, P(ssd), P(NULL));
     ssd->editbox->generic.column = 0;
+
+	if (!midsession) {
     /* Reset columns so that the buttons are alongside the list, rather
      * than alongside that edit box. */
     ctrl_columns(s, 1, 100);
@@ -1447,8 +1486,7 @@ void setup_config_box(struct controlbox *b, int midsession,
 				HELPCTX(session_saved),
 				sessionsaver_handler, P(ssd));
     ssd->listbox->generic.column = 0;
-    ssd->listbox->listbox.height = 7;
-    if (!midsession) {
+	ssd->listbox->listbox.height = 10;
 	ssd->loadbutton = ctrl_pushbutton(s, "Load", 'l',
 					  HELPCTX(session_saved),
 					  sessionsaver_handler, P(ssd));
@@ -1476,6 +1514,12 @@ void setup_config_box(struct controlbox *b, int midsession,
     }
     ctrl_columns(s, 1, 100);
 
+	c = ctrl_droplist(s, "ini file", 'f', 100,
+		P("ini-path"),
+		inipath_handler, I(CONF_iniPath));
+	c->generic.column = 0;
+
+#ifndef __SFTP4TC__
     s = ctrl_getset(b, "Session", "otheropts", NULL);
     ctrl_radiobuttons(s, "Close window on exit:", 'x', 4,
                       HELPCTX(session_coe),
@@ -1484,6 +1528,7 @@ void setup_config_box(struct controlbox *b, int midsession,
                       "Always", I(FORCE_ON),
                       "Never", I(FORCE_OFF),
                       "Only on clean exit", I(AUTO), NULL);
+#endif
 
     /*
      * The Session/Logging panel.
@@ -1545,6 +1590,7 @@ void setup_config_box(struct controlbox *b, int midsession,
 		      conf_checkbox_handler, I(CONF_logomitdata));
     }
 
+#ifndef __SFTP4TC__
     /*
      * The Terminal panel.
      */
@@ -1713,6 +1759,7 @@ void setup_config_box(struct controlbox *b, int midsession,
     ctrl_checkbox(s, "Disable bidirectional text display",
 		  'd', HELPCTX(features_bidi), conf_checkbox_handler,
 		  I(CONF_bidi));
+#endif
 
     /*
      * The Window panel.
@@ -1721,6 +1768,7 @@ void setup_config_box(struct controlbox *b, int midsession,
     ctrl_settitle(b, "Window", str);
     sfree(str);
 
+#ifndef __SFTP4TC__
     s = ctrl_getset(b, "Window", "size", "Set the size of the window");
     ctrl_columns(s, 2, 50, 50);
     c = ctrl_editbox(s, "Columns", 'm', 100,
@@ -1812,6 +1860,7 @@ void setup_config_box(struct controlbox *b, int midsession,
     ctrl_checkbox(s, "Warn before closing window", 'w',
 		  HELPCTX(behaviour_closewarn),
 		  conf_checkbox_handler, I(CONF_warn_on_close));
+#endif
 
     /*
      * The Window/Translation panel.
@@ -1825,6 +1874,7 @@ void setup_config_box(struct controlbox *b, int midsession,
 		  'r', 100, HELPCTX(translation_codepage),
 		  codepage_handler, P(NULL), P(NULL));
 
+#ifndef __SFTP4TC__
     s = ctrl_getset(b, "Window/Translation", "tweaks", NULL);
     ctrl_checkbox(s, "Treat CJK ambiguous characters as wide", 'w',
 		  HELPCTX(translation_cjk_ambig_wide),
@@ -1843,7 +1893,9 @@ void setup_config_box(struct controlbox *b, int midsession,
     ctrl_checkbox(s, "Copy and paste line drawing characters as lqqqk",'d',
 		  HELPCTX(selection_linedraw),
 		  conf_checkbox_handler, I(CONF_rawcnp));
+#endif
 
+#ifndef __SFTP4TC__
     /*
      * The Window/Selection panel.
      */
@@ -1936,6 +1988,7 @@ void setup_config_box(struct controlbox *b, int midsession,
 				 colour_handler, P(cd));
     cd->button->generic.column = 1;
     ctrl_columns(s, 1, 100);
+#endif
 
     /*
      * The Connection panel. This doesn't show up if we're in a
@@ -2130,6 +2183,7 @@ void setup_config_box(struct controlbox *b, int midsession,
 			  "Only until session starts", I(AUTO), NULL);
     }
 
+#ifndef __SFTP4TC__
     /*
      * The Telnet panel exists in the base config box, and in a
      * mid-session reconfig box _if_ we're using Telnet.
@@ -2183,6 +2237,7 @@ void setup_config_box(struct controlbox *b, int midsession,
 		     conf_editbox_handler, I(CONF_localusername), I(1));
 
     }
+#endif
 
     /*
      * All the SSH stuff is omitted in PuTTYtel, or in a reconfig
@@ -2229,6 +2284,7 @@ void setup_config_box(struct controlbox *b, int midsession,
 			  I(CONF_compression));
 	}
 
+#ifndef __SFTP4TC__
 	if (!midsession) {
 	    s = ctrl_getset(b, "Connection/SSH", "sharing", "Sharing an SSH connection between PuTTY tools");
 
@@ -2248,6 +2304,7 @@ void setup_config_box(struct controlbox *b, int midsession,
 			  conf_checkbox_handler,
 			  I(CONF_ssh_connection_sharing_downstream));
 	}
+#endif
 
 	if (!midsession) {
 	    s = ctrl_getset(b, "Connection/SSH", "protocol", "Protocol options");
@@ -2475,6 +2532,7 @@ void setup_config_box(struct controlbox *b, int midsession,
 #endif
 	}
 
+#ifndef __SFTP4TC__
 	if (!midsession) {
 	    /*
 	     * The Connection/SSH/TTY panel.
@@ -2540,7 +2598,9 @@ void setup_config_box(struct controlbox *b, int midsession,
 	    ctrl_tabdelay(s, td->addbutton);
 
 	}
+#endif
 
+#ifndef __SFTP4TC__
 	if (!midsession) {
 	    /*
 	     * The Connection/SSH/X11 panel.
@@ -2634,6 +2694,7 @@ void setup_config_box(struct controlbox *b, int midsession,
 #endif
 	ctrl_tabdelay(s, pfd->addbutton);
 	ctrl_columns(s, 1, 100);
+#endif
 
 	if (!midsession) {
 	    /*
@@ -2691,4 +2752,32 @@ void setup_config_box(struct controlbox *b, int midsession,
 			  sshbug_handler, I(CONF_sshbug_rsa1));
 	}
     }
+
+	ctrl_settitle(b, "SFTP4TC Options", "Options for the SFTP4TC plugin");
+	s = ctrl_getset(b, "SFTP4TC Options", "sftp4tc", "SFTP4TC Options");
+			ctrl_editbox(s, "home dir", 'm', 100,
+				HELPCTX(no_help),
+				conf_editbox_handler, I(CONF_sftpHomeDir), I(1));
+			ctrl_checkbox(s, "cache folders", 'f',
+				HELPCTX(no_help),
+				conf_checkbox_handler,I(CONF_sftpCacheFolders));
+			ctrl_checkbox(s, "hide . names", 't',
+				HELPCTX(no_help),
+				conf_checkbox_handler,I(CONF_sftpHideDotNames));
+			ctrl_editbox(s, "default chmod", 'd', 50,
+				HELPCTX(no_help),
+				conf_editbox_handler, I(CONF_sftpDefChMod), I(1));
+			ctrl_editbox(s, "exe chmod", 'e', 50,
+				HELPCTX(no_help),
+				conf_editbox_handler, I(CONF_sftpExeChMod), I(1));
+			ctrl_editbox(s, "exe extensions (.sh)", 'x', 100,
+				HELPCTX(no_help),
+				conf_editbox_handler, I(CONF_sftpExeExtensions), I(1));
+			ctrl_editbox(s, "special SFTP command", 'p', 100,
+				HELPCTX(no_help),
+				conf_editbox_handler, I(CONF_sftpCommand), I(1));
+			ctrl_checkbox(s, "store password", 's',
+				HELPCTX(no_help),
+				conf_checkbox_handler,I(CONF_sftpStorePassword));
+
 }

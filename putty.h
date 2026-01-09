@@ -486,6 +486,8 @@ extern const int be_default_protocol;
  */
 extern const char *const appname;
 
+#include "sftp.h"
+
 /*
  * Some global flags denoting the type of application.
  * 
@@ -910,6 +912,15 @@ void cleanup_exit(int);
     X(INT, NONE, shadowboldoffset) \
     X(INT, NONE, crhaslf) \
     X(STR, NONE, winclass) \
+	X(INT, NONE, sftpCacheFolders) \
+	X(INT, NONE, sftpHideDotNames) \
+	X(STR, NONE, sftpDefChMod) \
+	X(STR, NONE, sftpExeChMod) \
+	X(STR, NONE, sftpExeExtensions) \
+	X(STR, NONE, sftpHomeDir) \
+	X(STR, NONE, sftpCommand) \
+	X(STR, NONE, iniPath) \
+	X(INT, NONE, sftpStorePassword) \
 
 /* Now define the actual enum of option keywords using that macro. */
 #define CONF_ENUM_DEF(valtype, keytype, keyword) CONF_ ## keyword,
@@ -985,11 +996,12 @@ Backend *backend_from_proto(int proto);
 char *get_remote_username(Conf *conf); /* dynamically allocated */
 char *save_settings(const char *section, Conf *conf);
 void save_open_settings(void *sesskey, Conf *conf);
-void load_settings(const char *section, Conf *conf);
+void load_settings(const char *section, struct Sftp4tc *conf);
 void load_open_settings(void *sesskey, Conf *conf);
 void get_sesslist(struct sesslist *, int allocate);
-void do_defaults(const char *, Conf *);
+void do_defaults(const char *, struct Sftp4tc *);
 void registry_cleanup(void);
+void updateSftpCfg(struct Sftp4tc *conf);
 
 /*
  * Functions used by settings.c to provide platform-specific

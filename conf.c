@@ -292,7 +292,10 @@ char *conf_get_str(Conf *conf, int primary)
     assert(valuetypes[primary] == TYPE_STR);
     key.primary = primary;
     entry = find234(conf->tree, &key, NULL);
-    assert(entry);
+    if (!entry) {
+		static char * EMPTY = "";
+		return EMPTY;
+	}
     return entry->value.u.stringval;
 }
 

@@ -18,6 +18,43 @@
 #include "sshgss.h"
 #endif
 
+#ifdef __SFTP4TC__
+
+#define get_userpass_input(a,b,c) console_get_userpass_input(a,b,c)
+
+#define ssh_share_test_for_upstream(a,b,c) 0
+#define ssh_setup_portfwd(a,b)
+#define ssh_connection_sharing_init(a,b,c,d,e) 0
+#define share_ndownstreams(a) 0
+#define sharestate_free(a)
+#define share_activate(a,b)
+#define share_got_pkt_from_server(a,b,c,d)
+
+#define pfd_connect(a,b,c,d,e,f) NULL
+#define pfd_close(a)
+#define pfd_confirm(a)
+#define pfd_override_throttle(a,b)
+#define pfd_unthrottle(a)
+#define pfd_init(a,b,c,d) NULL
+#define pfd_free_fake_auth(a)
+#define pfd_free_display(a)
+#define pfd_send_eof(a)
+#define pfd_send(a,b,c) 0
+#define pfl_terminate(a)
+
+
+#define x11_close(a)
+#define x11_override_throttle(a,b)
+#define x11_unthrottle(a)
+#define x11_init(a,b,c,d) NULL
+#define x11_free_fake_auth(a)
+#define x11_free_display(a)
+#define x11_send_eof(a)
+#define x11_send(a,b,c) 0
+#endif
+
+extern void set_disconnected(void);
+
 #ifndef FALSE
 #define FALSE 0
 #endif
@@ -5149,6 +5186,7 @@ void ssh_sharing_queue_global_request(Ssh ssh, void *share_ctx)
                       ssh_sharing_global_request_response, share_ctx);
 }
 
+#ifndef __SFTP4TC__
 static void ssh_setup_portfwd(Ssh ssh, Conf *conf)
 {
     struct ssh_portfwd *epf;
@@ -5472,6 +5510,7 @@ static void ssh_setup_portfwd(Ssh ssh, Conf *conf)
 	    sfree(dportdesc);
 	}
 }
+#endif
 
 static void ssh1_smsg_stdout_stderr_data(Ssh ssh, struct Packet *pktin)
 {
@@ -5492,6 +5531,7 @@ static void ssh1_smsg_stdout_stderr_data(Ssh ssh, struct Packet *pktin)
     }
 }
 
+#ifndef __SFTP4TC__
 static void ssh1_smsg_x11_open(Ssh ssh, struct Packet *pktin)
 {
     /* Remote side is trying to open a channel to talk to our
@@ -5520,6 +5560,7 @@ static void ssh1_smsg_x11_open(Ssh ssh, struct Packet *pktin)
         logevent("Opened X11 forward channel");
     }
 }
+#endif
 
 static void ssh1_smsg_agent_open(Ssh ssh, struct Packet *pktin)
 {
@@ -5830,6 +5871,7 @@ static void do_ssh1_connection(Ssh ssh, const unsigned char *in, int inlen,
 	}
     }
 
+#ifndef __SFTP4TC__
     if (conf_get_int(ssh->conf, CONF_x11_forward)) {
         ssh->x11disp =
             x11_setup_display(conf_get_str(ssh->conf, CONF_x11_display),
@@ -5874,6 +5916,8 @@ static void do_ssh1_connection(Ssh ssh, const unsigned char *in, int inlen,
     }
 
     ssh_setup_portfwd(ssh, ssh->conf);
+#endif
+
     ssh->packet_dispatch[SSH1_MSG_PORT_OPEN] = ssh1_msg_port_open;
 
     if (!conf_get_int(ssh->conf, CONF_nopty)) {
@@ -8654,6 +8698,7 @@ static void ssh2_msg_global_request(Ssh ssh, struct Packet *pktin)
     }
 }
 
+#ifndef __SFTP4TC__
 struct X11FakeAuth *ssh_sharing_add_x11_display(Ssh ssh, int authtype,
                                                 void *share_cs,
                                                 void *share_chan)
@@ -8677,6 +8722,7 @@ void ssh_sharing_remove_x11_display(Ssh ssh, struct X11FakeAuth *auth)
     del234(ssh->x11authtree, auth);
     x11_free_fake_auth(auth);
 }
+#endif
 
 static void ssh2_msg_channel_open(Ssh ssh, struct Packet *pktin)
 {
@@ -8821,6 +8867,7 @@ static void ssh2_msg_channel_open(Ssh ssh, struct Packet *pktin)
     }
 }
 
+#ifndef __SFTP4TC__
 void sshfwd_x11_sharing_handover(struct ssh_channel *c,
                                  void *share_cs, void *share_chan,
                                  const char *peer_addr, int peer_port,
@@ -8857,6 +8904,7 @@ void sshfwd_x11_is_local(struct ssh_channel *c)
     c->u.x11.initial = FALSE;
     ssh2_set_window(c, ssh_is_simple(c->ssh) ? OUR_V2_BIGWIN : OUR_V2_WINSIZE);
 }
+#endif
 
 /*
  * Buffer banner messages for later display at some convenient point,
@@ -8894,6 +8942,7 @@ static void ssh2_send_ttymode(void *data,
     ssh2_pkt_adduint32(pktout, arg);
 }
 
+#ifndef __SFTP4TC__
 static void ssh2_setup_x11(struct ssh_channel *c, struct Packet *pktin,
                            void *ctx)
 {
@@ -8929,6 +8978,7 @@ static void ssh2_setup_x11(struct ssh_channel *c, struct Packet *pktin,
 
     crFinishFreeV;
 }
+#endif
 
 static void ssh2_setup_agent(struct ssh_channel *c, struct Packet *pktin,
 				   void *ctx)
@@ -10682,6 +10732,7 @@ static void do_ssh2_authconn(Ssh ssh, const unsigned char *in, int inlen,
 	 * co-routine.
 	 */
 
+#ifndef __SFTP4TC__
 	/* Potentially enable X11 forwarding. */
 	if (conf_get_int(ssh->conf, CONF_x11_forward)) {
             ssh->x11disp =
@@ -10703,6 +10754,7 @@ static void do_ssh2_authconn(Ssh ssh, const unsigned char *in, int inlen,
 	/* Potentially enable agent forwarding. */
 	if (ssh_agent_forwarding_permitted(ssh))
 	    ssh2_setup_agent(ssh->mainchan, NULL, NULL);
+#endif
 
 	/* Now allocate a pty for the session. */
 	if (!conf_get_int(ssh->conf, CONF_nopty))
@@ -11096,7 +11148,11 @@ static const char *ssh_init(void *frontend_handle, void **backend_handle,
     ssh->pkt_actx = SSH2_PKTCTX_NOAUTH;
     ssh->x11disp = NULL;
     ssh->x11auth = NULL;
+#ifdef __SFTP4TC__
+    ssh->x11authtree = NULL;
+#else
     ssh->x11authtree = newtree234(x11_authcmp);
+#endif
     ssh->v1_compressing = FALSE;
     ssh->v2_outgoing_sequence = 0;
     ssh->ssh1_rdpkt_crstate = 0;
@@ -11768,6 +11824,11 @@ static int ssh_sendok(void *handle)
 {
     Ssh ssh = (Ssh) handle;
     return ssh->send_ok;
+}
+
+int ssh_closed(void * handle) {
+    Ssh ssh = (Ssh) handle;
+	return ssh->state == SSH_STATE_CLOSED;
 }
 
 static int ssh_ldisc(void *handle, int option)
